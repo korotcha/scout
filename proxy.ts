@@ -3,16 +3,11 @@ import { NextResponse, type NextRequest } from "next/server";
 const OWNER_EMAIL = "korotcha@yandex.ru";
 
 export function proxy(request: NextRequest) {
-  const password = process.env.SCOUT_PASSWORD;
-  if (!password) return new NextResponse("SCOUT_PASSWORD is not configured", { status: 503 });
-
-  const auth = request.headers.get("authorization") ?? "";
-  const expected = `Basic ${btoa(`scout:${password}`)}`;
-  if (auth !== expected) {
-    return new NextResponse("Authentication required", {
-      status: 401,
-      headers: { "WWW-Authenticate": 'Basic realm="SCOUT", charset="UTF-8"' },
-    });
+  // Public development mode: no sign-in. Use a shared development identity
+  // to preserve existing API workflows and ownership checks.
+  // This endpoint was a temporary internal diagnostic, not a product feature.
+  if (request.nextUrl.pathname === "/api/debug-screener") {
+    return new NextResponse(null, { status: 404 });
   }
 
   const headers = new Headers(request.headers);
