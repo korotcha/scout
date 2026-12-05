@@ -85,5 +85,8 @@ replaceInFile("lib/object-store.ts", [
   ['crypto.subtle.digest("SHA-256", data)', 'crypto.subtle.digest("SHA-256", new Uint8Array(data).buffer)'],
 ]);
 
+// Use the same public development proxy as the materialized SCOUT source.
+writeFileSync(join(root, "proxy.ts"), "import { NextResponse, type NextRequest } from \"next/server\";\n\nconst OWNER_EMAIL = \"korotcha@yandex.ru\";\n\nexport function proxy(request: NextRequest) {\n  // Public development mode: no sign-in. Use a shared development identity\n  // to preserve existing API workflows and ownership checks.\n  // This endpoint was a temporary internal diagnostic, not a product feature.\n  if (request.nextUrl.pathname === \"/api/debug-screener\") {\n    return new NextResponse(null, { status: 404 });\n  }\n\n  const headers = new Headers(request.headers);\n  headers.set(\"oai-authenticated-user-id\", \"scout-owner\");\n  headers.set(\"oai-authenticated-user-email\", OWNER_EMAIL);\n  headers.set(\"oai-authenticated-user-full-name\", encodeURIComponent(\"SCOUT Owner\"));\n  headers.set(\"oai-authenticated-user-full-name-encoding\", \"percent-encoded-utf-8\");\n  return NextResponse.next({ request: { headers } });\n}\n\nexport const config = {\n  matcher: [\"/((?!_next/static|_next/image|favicon.svg).*)\"],\n};\n");
+
 stripTsImportExtensions(root);
 console.log("SCOUT v53 source restored + Vercel/Neon overlay + normalized TS imports");
