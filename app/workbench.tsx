@@ -1,5 +1,6 @@
 "use client";
 import { ApiConnections } from "./api-connections";
+import dynamic from "next/dynamic";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -7,6 +8,7 @@ import {
   ArrowUpRight,
   Ban,
   Bell,
+  ChartLine,
   Check,
   ChevronRight,
   Database,
@@ -66,7 +68,8 @@ import { queryKey } from "@/lib/niche-research";
 import type { Candidate } from "@/lib/candidate-workflow";
 import { prettyMonth, type SubjectRow, type SummaryRow } from "@/lib/market-types";
 
-type View = "screening" | "screener" | "candidates" | "uploads" | "exclusions";
+const OzonWorkspace = dynamic(() => import("./ozon-workspace"));
+type View = "screening" | "screener" | "ozon" | "candidates" | "uploads" | "exclusions";
 type DisplayMode = "map" | "list";
 type SeedData = {
   source: {
@@ -115,6 +118,7 @@ const seed = rawSeed as SeedData;
 const nav: Array<{ id: View; label: string; icon: typeof Database }> = [
   { id: "screening", label: "Карта", icon: MapIcon },
   { id: "screener", label: "Скринер", icon: LayoutList },
+  { id: "ozon", label: "Ozon", icon: ChartLine },
   { id: "candidates", label: "Кандидаты + юнит", icon: FolderOpen },
   { id: "uploads", label: "Базы данных", icon: Database },
   { id: "exclusions", label: "Скрытые предметы", icon: Ban },
@@ -293,7 +297,15 @@ export function Workbench() {
   const months = [...new Set(["2026-10", launchMonth, ...projects.map((p) => p.launchMonth || p.currentPeriod)])].sort();
   const activeCandidates = candidateState.context === contextKey ? candidateState.rows : [];
   const candidatesLoading = candidateState.loading || candidateState.context !== contextKey;
-  const changeView = (next: View) => navigate(() => { setSheetSubject(null); setEditorDirty(false); setView(next); });
+  const changeView = (next: View) => navigate(() => {
+    setSheetSubject(null); setEditorDirty(false); setView(next);
+    if (next === "ozon" || view === "ozon") {
+      const url = new URL(window.location.href);
+      url.hash = next === "ozon" ? "ozon" : "";
+      window.history.replaceState(window.history.state, "", url);
+    }
+  });
+  useEffect(() => { if (location.hash === "#ozon") setView("ozon"); }, []);
   function navigate(action: () => void) { if (editorDirty) setPendingNavigation(() => action); else action(); }
   const dirtyChanged = useCallback((dirty: boolean) => setEditorDirty(dirty), []);
   useEffect(() => {
@@ -408,17 +420,19 @@ export function Workbench() {
   return (
     <div className={`market-app min-h-screen text-[#19231c] ${view === "screener" && !sheetSubject ? "screener-page" : "bg-[#f4f6f2]"} ${view === "screening" && !sheetSubject && sourceAvailable ? "radar-page" : ""}`}>
       <AppHeader view={view} setView={changeView} />
-      <div className="context-bar">
+      {view === "ozon" && <OzonWorkspace />}
+      {view !== "ozon" && <div className="context-bar">
         <div className="context-selection"><label htmlFor="launch-month-global" className="text-sm font-medium">Месяц запуска</label><Select value={launchMonth} onValueChange={(month) => navigate(() => {
           setSheetSubject(null); setSelected(null); setEditorDirty(false); setLaunchMonth(month);
           setScreenerState((state) => ({ ...state, page: 0 }));
           try { localStorage.setItem("mr-launch-month", month); } catch { /* optional UI preference */ }
         })}><SelectTrigger id="launch-month-global" className="context-month"><SelectValue /></SelectTrigger><SelectContent>{months.map((month) => <SelectItem key={month} value={month}>{prettyMonth(month)}</SelectItem>)}</SelectContent></Select><span className="context-hint">Карта, скринер и юнит-экономика</span></div>
         <p className="context-source">{view === "uploads" ? "Общий архив · просмотр баз не меняет месяц запуска" : sourceAvailable ? "Источник: октябрь 2025 / октябрь 2024 · ваш исходный свод" : "Для месяца ещё не собран свод"}</p>
-      </div>
+      </div>}
 
       {!sheetSubject && view === "screening" && sourceAvailable && (
         <RadarView
+          openOzon={() => changeView("ozon")}
           rows={filteredSubjects}
           search={search}
           setSearch={setSearch}
@@ -513,7 +527,7 @@ function AppHeader({ view, setView }: { view: View; setView: (view: View) => voi
               className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[0.75rem] font-medium ${view === item.id ? "bg-white/14 text-white" : "text-white/70"}`}
             >
               <Icon className="size-3.5" />
-              {item.label}
+              <span className="max-w-full truncate">{({ candidates: "Юнит", exclusions: "Скрытые", uploads: "Базы" } as Partial<Record<View, string>>)[item.id] ?? item.label}</span>
             </button>
           );
         })}
@@ -523,6 +537,7 @@ function AppHeader({ view, setView }: { view: View; setView: (view: View) => voi
 }
 
 function RadarView({
+  openOzon,
   rows,
   search,
   setSearch,
@@ -543,6 +558,7 @@ function RadarView({
   setSheetSubject,
   reviews,
 }: {
+  openOzon: () => void;
   rows: SubjectRow[];
   search: string;
   setSearch: (value: string) => void;
@@ -566,6 +582,7 @@ function RadarView({
   return (
     <main className="radar-workspace">
       <FilterPanel
+        openOzon={openOzon}
         search={search}
         setSearch={setSearch}
         growth={growth}
@@ -638,6 +655,7 @@ function RadarView({
 }
 
 function FilterPanel({
+  openOzon,
   search,
   setSearch,
   growth,
@@ -649,6 +667,7 @@ function FilterPanel({
   positivePressureOnly,
   setPositivePressureOnly,
 }: {
+  openOzon: () => void;
   search: string;
   setSearch: (value: string) => void;
   growth: string;
@@ -671,8 +690,9 @@ function FilterPanel({
             <span className="mr-1.5 inline-block size-2 rounded-full bg-[#a63bff]" />
             WB
           </button>
-          <button disabled className="rounded-[0.6875rem] border border-[#e2e6e1] bg-[#fafbfa] px-2 py-2.5 text-xs font-semibold text-[#a0aaa2]">
-            Ozon позже
+          <button onClick={openOzon} className="rounded-md border border-[#d1d5db] bg-white px-2 py-2.5 text-xs font-semibold">
+            <span className="mr-1.5 inline-block size-2 rounded-full bg-[#1760cf]" />
+            Ozon
           </button>
         </div>
       </div>

@@ -1,0 +1,88 @@
+.ozon { color: var(--foreground); font-size: 14px; font-variant-numeric: tabular-nums; }
+.ozon button:not(:disabled), .ozon select { cursor: pointer; }
+.ozon button:disabled { opacity: .5; }
+.ozon button:focus-visible, .ozon select:focus-visible, .ozon input:focus-visible { outline: 2px solid #2865bf; outline-offset: -2px; }
+.oz-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.oz-heading { padding: 21px 0 18px; flex-wrap: wrap; }
+.oz-import { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.oz-import span, .oz-muted, .oz-query > span, .oz-summary, .oz-cards div > span { color: var(--muted-foreground); font-size: 13px; }
+.oz-import span { font-size: 12px; }
+.oz-box { background: #fff; border: 1px solid var(--border); border-radius: 6px; min-width: 0; }
+.oz-result { padding: 16px; margin-bottom: 14px; overflow-wrap: anywhere; }
+.oz-link { color: #225ba8; text-decoration: underline; }
+.oz-error, .oz-down { color: #ac4336; }
+.oz-up { color: #0b735e; }
+.oz-controls { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(2, minmax(155px, 1fr)) auto; gap: 16px; align-items: end; padding: 14px 16px; }
+.oz-controls label { font-size: 12px; font-weight: 500; color: var(--muted-foreground); display: grid; gap: 5px; min-width: 0; }
+.ozon select, .oz-find input { height: 37px; color: var(--foreground); font-size: 14px; font-weight: 500; min-width: 0; width: 100%; border-radius: 5px; padding: 0 8px; border: 1px solid var(--border); background: #fff; text-overflow: ellipsis; }
+.oz-mode { display: flex; background: #f3f4f6; border-radius: 5px; padding: 3px; gap: 2px; }
+.oz-mode button { font-weight: 500; color: #485365; height: 31px; padding-inline: 14px; font-size: 13px; border-radius: 4px; white-space: nowrap; }
+.oz-mode button[aria-pressed="true"] { background: #374151; color: #fff; }
+.oz-summary { margin: 11px 1px 15px; }
+.oz-grid { display: grid; grid-template-columns: minmax(410px, 36%) minmax(0, 1fr); gap: 16px; align-items: start; }
+.oz-find { padding: 14px; display: grid; gap: 10px; }
+.oz-find > div:first-child { position: relative; }
+.oz-find svg { position: absolute; top: 11px; left: 11px; color: var(--muted-foreground); }
+.oz-find input { padding-left: 34px; font-weight: 400; }
+.oz-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.oz-filters select { font-size: 13px; height: 33px; }
+.oz-list-head, .oz-list button { display: grid; grid-template-columns: minmax(0, 1.55fr) 1fr 1fr .85fr; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; font-size: 12px; text-align: right; border-top: 1px solid #e7e9ed; }
+.oz-list-head { color: var(--muted-foreground); background: #f7f8fa; }
+.oz-list-head > :first-child, .oz-list strong { text-align: left; font-weight: 500; overflow-wrap: anywhere; }
+.oz-list strong { font-size: 13px; }
+.oz-list button { min-height: 48px; }
+.oz-list button:hover, .oz-other button:hover, .oz-pages button:hover { background: #f5f7fa; }
+.oz-list button[aria-pressed="true"] { background: #edf4ff; box-shadow: inset 3px 0 #1d60c3; }
+.oz-list button[aria-pressed="true"] strong { color: #164f9e; font-weight: 600; }
+.oz-pages { padding: 10px 14px; font-size: 13px; border-top: 1px solid var(--border); }
+.oz-pages button { padding: 6px; border-radius: 4px; border: 1px solid var(--border); }
+.oz-detail { overflow: hidden; scroll-margin: 10px; }
+.oz-query { padding: 18px 20px; flex-wrap: wrap; gap: 4px 12px; }
+.oz-query h2 { font-weight: 650; font-size: 21px; overflow-wrap: anywhere; }
+.oz-cards { border-block: 1px solid #e2e5ea; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.oz-cards > div { padding: 13px 16px; border-right: 1px solid #e2e5ea; }
+.oz-cards > div:last-child { border-right: none; }
+.oz-cards strong { font-size: clamp(17px, 1.5vw, 23px); font-weight: 600; display: block; margin-top: 3px; line-height: 1.25; }
+.oz-graph, .oz-other { padding: 18px 20px; }
+.ozon h3, .ozon caption { font-size: 16px; font-weight: 600; text-align: left; }
+.oz-muted { margin-top: 4px; }
+.oz-chart { width: 100%; height: 265px; margin: 14px 0 12px; }
+.oz-legend { display: flex; gap: 15px; font-weight: 500; font-size: 13px; margin-top: 14px; }
+.oz-no-data { padding: 52px 20px; text-align: center; color: var(--muted-foreground); }
+.oz-table-wrap { overflow-x: auto; }
+.ozon table { width: 100%; text-align: right; font-size: 13px; }
+.ozon caption { padding: 0 20px 10px; }
+.ozon th { background: #f7f8fa; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
+.ozon :is(th, td) { text-align: right; padding: 9px 16px; border-block: 1px solid #e7e9ed; }
+.ozon :is(th, td):first-child { text-align: left; white-space: nowrap; }
+.ozon td { white-space: nowrap; }
+.oz-highlight { background: #f3f7ff; }
+.oz-other > div { margin-top: 13px; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
+.oz-other button { text-align: left; display: grid; align-content: space-between; gap: 6px; padding: 10px 12px; font-size: 13px; border: 1px solid #e2e5ea; border-radius: 5px; }
+.oz-other button[aria-pressed="true"] { border-color: #6695d5; background: #f4f8fe; }
+.oz-other strong { font-weight: 600; }
+@media (max-width: 1140px) {
+  .oz-cards { grid-template-columns: repeat(2, 1fr); }
+  .oz-cards > div:nth-child(-n+2) { border-bottom: 1px solid #e2e5ea; }
+  .oz-mode button { padding-inline: 8px; }
+}
+@media (max-width: 949px) {
+  .oz-grid { grid-template-columns: 100%; }
+  .oz-list { max-height: 215px; overflow-y: auto; }
+  .oz-controls { grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
+  .oz-controls label:first-child, .oz-mode { grid-column: 1 / -1; }
+  .oz-mode button { flex: 1; }
+  .oz-heading { padding-top: 10px; }
+  .oz-import { align-items: start; }
+  .oz-chart { height: 220px; }
+}
+@media (max-width: 520px) {
+  .oz-list-head, .oz-list button { padding: 9px 10px; grid-template-columns: 1.2fr 1.2fr 1fr; }
+  .oz-list-head :first-child, .oz-list strong { grid-column: 1 / -1; }
+  .oz-list button > :nth-child(2), .oz-list-head :nth-child(2) { text-align: left; }
+  .oz-controls select { font-size: 13px; padding: 0 3px; }
+  .oz-mode button { font-size: 12px; padding: 0 5px; }
+  .oz-query, .oz-graph, .oz-other { padding: 12px; }
+  .oz-cards > div, .ozon :is(th, td) { padding: 8px 10px; }
+  .oz-cards div > span { font-size: 12px; }
+}
