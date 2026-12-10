@@ -86,3 +86,9 @@
   .oz-cards > div, .ozon :is(th, td) { padding: 8px 10px; }
   .oz-cards div > span { font-size: 12px; }
 }
+.oz-report-dialog .oz-result { margin-bottom: 0; }
+.oz-report-dialog > * { min-width: 0; }
+.oz-report-dialog { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 600px) {
+  .oz-screen-context .context-selection { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+}

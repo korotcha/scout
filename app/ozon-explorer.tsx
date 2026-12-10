@@ -120,11 +120,11 @@ function Detail({ item, metric, setMetric, months, base, current, mode, years }:
   </section>;
 }
 
-export function OzonExplorer({ months, entries }: { months: string[]; entries: History[] }) {
-  const [[base, current], setPair] = useState(() => comparisonMonths(months));
+export function OzonExplorer({ months, entries, initialQuery = "", initialPair }: { months: string[]; entries: History[]; initialQuery?: string; initialPair?: string[] }) {
+  const [[base, current], setPair] = useState(() => initialPair ?? comparisonMonths(months));
   const [mode, setMode] = useState<Mode>("all");
   const [metric, setMetric] = useState(0);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialQuery);
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState("current");
   const [page, setPage] = useState(0);
@@ -135,7 +135,7 @@ export function OzonExplorer({ months, entries }: { months: string[]; entries: H
   const springYears = [...new Set(spring.map(m => m.slice(0, 4)))];
   const same = base === current;
   const comparison = useMemo(() => {
-    const result = entries.filter(item => mode !== "spring" || [...item.byMonth.keys()].some(m => /-0[345]$/.test(m)))
+    const result = entries.filter(item => entries.length === 1 || mode !== "spring" || [...item.byMonth.keys()].some(m => /-0[345]$/.test(m)))
       .map(item => {
         const a = valueAt(item, base, metric);
         const b = valueAt(item, current, metric);
@@ -167,6 +167,7 @@ export function OzonExplorer({ months, entries }: { months: string[]; entries: H
     } else if (mode === "spring") setPair(comparisonMonths(months));
   }
   const options = mode === "spring" ? spring : months;
+  const detailOnly = !!initialQuery && entries.length === 1;
   return <>
     <div className="oz-box oz-controls">
       <label>Показатель
@@ -190,13 +191,13 @@ export function OzonExplorer({ months, entries }: { months: string[]; entries: H
             onClick={() => setModeAndDates(value)}>{["Вся история", "По годам", "Весна"][i]}</button>)}
       </div>
     </div>
-    <p className="oz-summary">{same ? "Выберите два разных месяца для сравнения." :
+    {!detailOnly && <p className="oz-summary">{same ? "Выберите два разных месяца для сравнения." :
       "В обоих месяцах есть значения для " + number(comparison.common) + " фраз."}
       {mode === "spring" && " За март, апрель и май в архиве " + number(comparison.result.length) + " фраз. Доступные годы — " + springYears.join(", ") + "."}
       {metric === 1 || metric === 2 ? " Показатели за 7 и 28 дней зависят от даты выгрузки." : ""}
-    </p>
-    <div className="oz-grid">
-      <aside className="oz-rail oz-box">
+    </p>}
+    <div className={detailOnly ? "min-w-0" : "oz-grid"}>
+      {!detailOnly && <aside className="oz-rail oz-box">
         <div className="oz-find">
           <div><Search size={16} aria-hidden /><input type="search" aria-label="Найти запрос" placeholder="Найти запрос" value={search}
             onChange={e => { setSearch(e.target.value); reset(); }} /></div>
@@ -226,7 +227,7 @@ export function OzonExplorer({ months, entries }: { months: string[]; entries: H
           <span>{page + 1} из {number(pages)}</span>
           <button aria-label="Следующая страница" disabled={page + 1 >= pages} onClick={() => { setPage(page + 1); select(""); }}><ChevronRight size={17}/></button>
         </div>
-      </aside>
+      </aside>}
       {active ? <Detail {...{ item: active, metric, months, base, current, mode, years: mode === "spring" ? springYears : years }}
         setMetric={i => { setMetric(i); setPage(0); select(active.key); setFilter("all"); }} /> :
         <div className="oz-box oz-no-data">Выберите запрос для просмотра графика.</div>}

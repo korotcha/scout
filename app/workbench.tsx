@@ -69,7 +69,7 @@ import type { Candidate } from "@/lib/candidate-workflow";
 import { prettyMonth, type SubjectRow, type SummaryRow } from "@/lib/market-types";
 
 const OzonWorkspace = dynamic(() => import("./ozon-workspace"));
-type View = "screening" | "screener" | "ozon" | "candidates" | "uploads" | "exclusions";
+type View = "screening" | "screener" | "ozon" | "ozon-uploads" | "candidates" | "uploads" | "exclusions";
 type DisplayMode = "map" | "list";
 type SeedData = {
   source: {
@@ -116,11 +116,11 @@ type Review = { subject: string; status: string; comment: string };
 
 const seed = rawSeed as SeedData;
 const nav: Array<{ id: View; label: string; icon: typeof Database }> = [
-  { id: "screening", label: "Карта", icon: MapIcon },
-  { id: "screener", label: "Скринер", icon: LayoutList },
-  { id: "ozon", label: "Ozon", icon: ChartLine },
+  { id: "screener", label: "Скринер WB", icon: LayoutList },
+  { id: "ozon", label: "Скринер Ozon", icon: ChartLine },
   { id: "candidates", label: "Кандидаты + юнит", icon: FolderOpen },
-  { id: "uploads", label: "Базы данных", icon: Database },
+  { id: "uploads", label: "Базы данных WB", icon: Database },
+  { id: "ozon-uploads", label: "Базы данных Ozon", icon: Database },
   { id: "exclusions", label: "Скрытые предметы", icon: Ban },
 ];
 
@@ -257,7 +257,7 @@ function subjectLines(value: string) {
 }
 
 export function Workbench() {
-  const [view, setView] = useState<View>("screening");
+  const [view, setView] = useState<View>("screener");
   const [search, setSearch] = useState("");
   const [growth, setGrowth] = useState("0");
   const [momentum, setMomentum] = useState("all");
@@ -299,13 +299,13 @@ export function Workbench() {
   const candidatesLoading = candidateState.loading || candidateState.context !== contextKey;
   const changeView = (next: View) => navigate(() => {
     setSheetSubject(null); setEditorDirty(false); setView(next);
-    if (next === "ozon" || view === "ozon") {
+    if (next !== view) {
       const url = new URL(window.location.href);
-      url.hash = next === "ozon" ? "ozon" : "";
+      url.hash = next === "screener" ? "" : next;
       window.history.replaceState(window.history.state, "", url);
     }
   });
-  useEffect(() => { if (location.hash === "#ozon") setView("ozon"); }, []);
+  useEffect(() => { const initial = nav.find(v => location.hash === "#" + v.id); if (initial) setView(initial.id); }, []);
   function navigate(action: () => void) { if (editorDirty) setPendingNavigation(() => action); else action(); }
   const dirtyChanged = useCallback((dirty: boolean) => setEditorDirty(dirty), []);
   useEffect(() => {
@@ -418,15 +418,15 @@ export function Workbench() {
       : filteredSubjects[0] ?? null;
 
   return (
-    <div className={`market-app min-h-screen text-[#19231c] ${view === "screener" && !sheetSubject ? "screener-page" : "bg-[#f4f6f2]"} ${view === "screening" && !sheetSubject && sourceAvailable ? "radar-page" : ""}`}>
+    <div className={`market-app min-h-screen text-[#19231c] ${(view === "screener" || view === "ozon") && !sheetSubject ? "screener-page" : "bg-[#f4f6f2]"} ${view === "screening" && !sheetSubject && sourceAvailable ? "radar-page" : ""}`}>
       <AppHeader view={view} setView={changeView} />
-      {view === "ozon" && <OzonWorkspace />}
-      {view !== "ozon" && <div className="context-bar">
+      {(view === "ozon" || view === "ozon-uploads") && <OzonWorkspace database={view === "ozon-uploads"} onDatabase={() => changeView("ozon-uploads")} onScreen={() => changeView("ozon")} />}
+      {view !== "ozon" && view !== "ozon-uploads" && <div className="context-bar">
         <div className="context-selection"><label htmlFor="launch-month-global" className="text-sm font-medium">Месяц запуска</label><Select value={launchMonth} onValueChange={(month) => navigate(() => {
           setSheetSubject(null); setSelected(null); setEditorDirty(false); setLaunchMonth(month);
           setScreenerState((state) => ({ ...state, page: 0 }));
           try { localStorage.setItem("mr-launch-month", month); } catch { /* optional UI preference */ }
-        })}><SelectTrigger id="launch-month-global" className="context-month"><SelectValue /></SelectTrigger><SelectContent>{months.map((month) => <SelectItem key={month} value={month}>{prettyMonth(month)}</SelectItem>)}</SelectContent></Select><span className="context-hint">Карта, скринер и юнит-экономика</span></div>
+        })}><SelectTrigger id="launch-month-global" className="context-month"><SelectValue /></SelectTrigger><SelectContent>{months.map((month) => <SelectItem key={month} value={month}>{prettyMonth(month)}</SelectItem>)}</SelectContent></Select><span className="context-hint">Скринер WB и юнит-экономика</span></div>
         <p className="context-source">{view === "uploads" ? "Общий архив · просмотр баз не меняет месяц запуска" : sourceAvailable ? "Источник: октябрь 2025 / октябрь 2024 · ваш исходный свод" : "Для месяца ещё не собран свод"}</p>
       </div>}
 
@@ -489,7 +489,7 @@ function AppHeader({ view, setView }: { view: View; setView: (view: View) => voi
   return (
     <header className="app-header flex items-center justify-between">
       <div className="flex items-center gap-7">
-        <button className="flex items-center gap-2.5 rounded-md text-left" onClick={() => setView("screening")}>
+        <button className="flex items-center gap-2.5 rounded-md text-left" onClick={() => setView("screener")}>
           <span className="grid size-[1.875rem] place-items-center rounded-md bg-[#374151] text-[0.875rem] font-bold text-white">
             MR
           </span>
@@ -504,7 +504,7 @@ function AppHeader({ view, setView }: { view: View; setView: (view: View) => voi
                 key={item.id}
                 onClick={() => setView(item.id)}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-9 items-center gap-2 rounded-md px-3 text-sm font-semibold ${active ? "bg-[#374151] text-white" : "text-[#616975] hover:bg-[#f3f4f6]"}`}
+                className={`flex h-9 items-center gap-2 rounded-md whitespace-nowrap px-2 xl:px-3 text-sm font-semibold ${active ? "bg-[#374151] text-white" : "text-[#616975] hover:bg-[#f3f4f6]"}`}
               >
                 <Icon className="size-3.5" />
                 {item.label}
@@ -524,10 +524,10 @@ function AppHeader({ view, setView }: { view: View; setView: (view: View) => voi
               key={item.id}
               onClick={() => setView(item.id)}
               aria-current={view === item.id ? "page" : undefined}
-              className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[0.75rem] font-medium ${view === item.id ? "bg-white/14 text-white" : "text-white/70"}`}
+              aria-label={item.label} className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-[0.75rem] font-medium ${view === item.id ? "bg-white/14 text-white" : "text-white/70"}`}
             >
               <Icon className="size-3.5" />
-              <span className="max-w-full truncate">{({ candidates: "Юнит", exclusions: "Скрытые", uploads: "Базы" } as Partial<Record<View, string>>)[item.id] ?? item.label}</span>
+              <span className="max-w-full truncate">{({ screener: "WB", ozon: "Ozon", candidates: "Юнит", exclusions: "Скрытые", uploads: "БД WB", "ozon-uploads": "БД Ozon" } as Partial<Record<View, string>>)[item.id] ?? item.label}</span>
             </button>
           );
         })}

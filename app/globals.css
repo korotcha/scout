@@ -979,3 +979,8 @@ button:focus-visible:active { transform: none; }
 .app-logo, .workspace-page h1, .screener-title, .radar-title { letter-spacing: normal; }
 .query-analyze-button { border-radius: 4px; box-shadow: none; }
 .query-chart-status{font-size:13px;line-height:1.55;color:#8a5a13;background:#fff8e8;border:1px solid #f1dfb4;border-radius:6px;padding:9px 11px;margin:10px 0 14px}
+@media (min-width: 1024px) and (max-width: 1160px) {
+  .app-header .app-logo { display: none; }
+  .app-header > div:first-child { gap: 12px; }
+  .app-header nav[aria-label="Основные разделы"] button { gap: 4px; padding-inline: 6px; }
+}

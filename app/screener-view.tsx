@@ -1,4 +1,5 @@
 "use client";
+import { availableFilters, supplyLabel, type Supply } from "@/lib/ozon-screener";
 import { QueryDecision } from "./query-decision";
 import { type QueryList } from "@/lib/query-status";
 import { SubjectSettings, type SubjectOption, type SubjectChange } from "./subject-settings";
@@ -24,7 +25,7 @@ import { fmt, prettyMonth, type SummaryRow } from "@/lib/market-types";
 import { clearNumericFilters, defaultFilters, filterDefinitions, operators, selectScreenerRows, sourceNumber, type FilterOperator, type NumericFilter, type ScreenerState, type SourcePeriods } from "@/lib/screener";
 
 function FilterControl({ definition, value, onChange, compact = false }: {
-  compact?: boolean; definition: typeof filterDefinitions[number]; value: NumericFilter; onChange: (filter: NumericFilter) => void;
+  compact?: boolean; definition: Omit<typeof filterDefinitions[number], "label"> & { label: string }; value: NumericFilter; onChange: (filter: NumericFilter) => void;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -50,7 +51,8 @@ function FilterControl({ definition, value, onChange, compact = false }: {
   </Popover>;
 }
 
-export function ScreenerView({ rows, loading, candidates, onOpen, onRetry, error, periods, state, onChange, launchPeriod, onChanged, subjects, onSubjectsChanged, list, onListChange, canDecide, onSaved }: {
+export function ScreenerView({ ozon, rows, loading, candidates, onOpen, onRetry, error, periods, state, onChange, launchPeriod, onChanged, subjects, onSubjectsChanged, list, onListChange, canDecide, onSaved }: {
+  ozon?: { supply: Supply; hasLastYear: boolean; saveSubjects: (changes: SubjectChange[]) => Promise<void>; onDatabase: () => void; };
   canDecide: boolean; onSaved: (candidate: Candidate) => void;
   list: QueryList; onListChange: (list: QueryList) => void;
   launchPeriod: string; onChanged: () => void; subjects: SubjectOption[]; onSubjectsChanged: (changes: SubjectChange[]) => void;
@@ -59,7 +61,7 @@ export function ScreenerView({ rows, loading, candidates, onOpen, onRetry, error
 }) {
   const today = useToday();
   const selection = useMemo(() => selectWorkflowRows(rows, candidates, {...state,status:"all"}, today, new Set(subjects.filter(s=>s.excluded).map(s=>s.subject))), [rows, candidates, state, today, subjects]);
-  const screening=useScreenerMarks(launchPeriod,onChanged);
+  const screening=useScreenerMarks(launchPeriod,onChanged,!!ozon);
   const [selected,setSelected]=useState<Set<string>>(new Set());
   const [subjectDialog,setSubjectDialog]=useState<{exclude?:string[]}|null>(null);
   const [statusSaving,setStatusSaving]=useState<string|null>(null),[statusError,setStatusError]=useState("");
@@ -118,19 +120,19 @@ export function ScreenerView({ rows, loading, candidates, onOpen, onRetry, error
       direction: "desc",
     });
   };
-  const renderFilter = (key: typeof filterDefinitions[number]["key"]) => <FilterControl compact definition={filterDefinitions.find(d => d.key === key)!} value={state.filters[key]} onChange={value => patch({ filters: { ...state.filters, [key]: value } })} />;
+  const renderFilter = (key: typeof filterDefinitions[number]["key"]) => <FilterControl compact definition={{...filterDefinitions.find(d => d.key === key)!, ...(ozon && key === "mom" ? {label: "Рост м/м"} : ozon && key === "articles" ? { label: supplyLabel(ozon.supply) } : {})}} value={state.filters[key]} onChange={value => patch({ filters: { ...state.filters, [key]: value } })} />;
   return <main className="screener-surface">
     <div className="screener-heading">
-      <div><h1 className="screener-title">Поиск ниш</h1><p className="screener-subtitle">WB · {prettyMonth(periods.period)} к {prettyMonth(periods.comparisonPeriod)} · свод запросов</p></div>
+      <div><h1 className="screener-title">Поиск ниш</h1><p className="screener-subtitle">{ozon ? "Ozon" : "WB"} · {prettyMonth(periods.period)}{!ozon || ozon.hasLastYear ? " к " + prettyMonth(periods.comparisonPeriod) : " · нет отчёта год назад"} · свод запросов</p></div>
       <div className="screener-heading-actions">
-        <Button type="button" className="screener-control screener-primary screener-action-button shadow-none" onClick={() => patch({ filters: defaultFilters(), status: "active", minScore: null, sortByScore: false, sort: "frequency", direction: "desc" })}>Стандартный фильтр</Button>
+        <Button type="button" className="screener-control screener-primary screener-action-button shadow-none" onClick={() => patch({ filters: ozon ? availableFilters(rows) : defaultFilters(), status: "active", minScore: null, sortByScore: false, sort: "frequency", direction: "desc" })}>Стандартный фильтр</Button>
         <Button type="button" variant="outline" className="screener-control screener-action-button" onClick={resetFilters} disabled={loading || busy}><RotateCcw className="size-3.5" />Сбросить фильтры</Button>
       </div>
     </div>
     <div className="screener-panel">
       <div className="screener-toolbar">
         <div className="screener-search"><Search className="pointer-events-none absolute left-0 top-1/2 size-[1.125rem] -translate-y-1/2 text-muted-foreground" /><Input aria-label="Поиск в скринере" placeholder="Запрос или предмет…" value={state.search} onChange={(event) => patch({ search: event.target.value })} className="screener-control" />{state.search && <button type="button" className="absolute right-0 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-muted" onClick={() => patch({ search: "" })} aria-label="Очистить поиск"><X className="size-4" /></button>}</div>
-        <Button type="button" variant="outline" className="screener-control screener-subject-button shrink-0" disabled={loading||busy} onClick={()=>setSubjectDialog({})}>Предметы <span className="text-muted-foreground">{subjects.filter(s=>s.excluded).length} скрыто</span></Button>
+        <Button type="button" variant="outline" className="screener-control screener-subject-button shrink-0" disabled={loading||busy} onClick={()=>ozon && !subjects.length ? ozon.onDatabase() : setSubjectDialog({})}>Предметы <span className="text-muted-foreground">{subjects.filter(s=>s.excluded).length} скрыто</span></Button>
       </div>
     </div>
     <div className="screening-list-bar"><ToggleGroup type="single" value={list} onValueChange={v=>{if(v){onListChange(v as QueryList);patch({page:0,...(v!=="all"?{filters:clearNumericFilters(state.filters),minScore:null}:{})});}}} disabled={busy} className="screening-tabs" aria-label="Списки первичного отбора">
@@ -141,24 +143,24 @@ export function ScreenerView({ rows, loading, candidates, onOpen, onRetry, error
     <div className="screening-bulk-bar" aria-busy={busy}>
       <div className="flex flex-wrap items-center gap-2">
         {list!=="shortlisted"&&<Button size="sm" className="screening-shortlist-button" disabled={!selectedRows.length||busy||screening.loading||!!screening.error} onClick={()=>void mark("shortlisted")}>{list==="excluded"?"В чистовик":"В чистовик"}</Button>}
-        {list==="shortlisted"&&<><QueryDecision actionTrigger={{value:"candidate",label:"Кандидат в закуп"}} status="shortlisted" query={`Выбрано запросов: ${selectedRows.length}`} canDecide={canDecide} saving={bulkSaving} disabled={!selectedRows.length||busy||!canDecide||screening.loading||!!screening.error} blockers={bulkBlockers} error={statusError} onClearError={()=>setStatusError("")} onApply={applyBulk}/><QueryDecision actionTrigger={{value:"deferred",label:"Отложить"}} status="shortlisted" query={`Выбрано запросов: ${selectedRows.length}`} canDecide={canDecide} saving={bulkSaving} disabled={!selectedRows.length||busy||screening.loading||!!screening.error} blockers={[]} error={statusError} onClearError={()=>setStatusError("")} onApply={applyBulk}/></>}
+        {!ozon&&list==="shortlisted"&&<><QueryDecision actionTrigger={{value:"candidate",label:"Кандидат в закуп"}} status="shortlisted" query={`Выбрано запросов: ${selectedRows.length}`} canDecide={canDecide} saving={bulkSaving} disabled={!selectedRows.length||busy||!canDecide||screening.loading||!!screening.error} blockers={bulkBlockers} error={statusError} onClearError={()=>setStatusError("")} onApply={applyBulk}/><QueryDecision actionTrigger={{value:"deferred",label:"Отложить"}} status="shortlisted" query={`Выбрано запросов: ${selectedRows.length}`} canDecide={canDecide} saving={bulkSaving} disabled={!selectedRows.length||busy||screening.loading||!!screening.error} blockers={[]} error={statusError} onClearError={()=>setStatusError("")} onApply={applyBulk}/></>}
         <Button size="sm" variant="outline" disabled={!selectedRows.length||busy||screening.loading||!!screening.error} onClick={()=>void mark("unmarked")}>Не разобрано</Button>
         {list!=="excluded"&&<Button size="sm" variant="outline" className="screening-exclude-button" disabled={!selectedRows.length||busy||screening.loading||!!screening.error} onClick={()=>void mark("excluded")}>Исключить запрос</Button>}
-        {list!=="shortlisted"&&<Button size="sm" variant="outline" disabled={!selectedRows.length||busy||screening.loading||!!screening.error} onClick={()=>setSubjectDialog({exclude:[...new Set(selectedRows.map(r=>r.subject))]})}>Скрыть предмет</Button>}
+        {list!=="shortlisted"&&<Button size="sm" variant="outline" disabled={!selectedRows.length||busy||screening.loading||!!screening.error||!!ozon&&selectedRows.some(row=>row.subject==="—")} onClick={()=>setSubjectDialog({exclude:[...new Set(selectedRows.map(r=>r.subject))]})}>Скрыть предмет</Button>}
       </div>
     </div>
     {screening.error&&<div role="alert" className="screening-error">{screening.error}<Button size="sm" variant="outline" onClick={screening.retry} disabled={screening.busy}>Повторить загрузку</Button></div>}
     {error ? <EmptyBlock title="Свод недоступен" copy={error}><Button onClick={onRetry}>Повторить загрузку</Button></EmptyBlock> : loading || screening.loading ? <div role="status" className="rounded-2xl border bg-white p-12 text-center text-muted-foreground">Загружаем свод и сохранённые разборы…</div> : <>
-      <QueryTable selection={{selected,scopeRows:filtered,disabled:busy||screening.loading||!!screening.error,onToggle:(row,checked)=>setSelected(old=>{const next=new Set(old);if(checked)next.add(queryKey(row.query));else next.delete(queryKey(row.query));return next;}),onPage:checked=>setSelected(old=>{const next=new Set(old);for(const row of filtered){if(checked)next.add(queryKey(row.query));else next.delete(queryKey(row.query));}return next;})}} rowMark={row=>screening.marks[queryKey(row.query)]} renderFilter={renderFilter} rows={filtered.slice(page * pageSize, (page + 1) * pageSize)} periods={periods} onOpen={(subject,query)=>onOpen(subject,query,screening.marks[queryKey(query)]==="excluded",screening.marks[queryKey(query)]==="shortlisted")}
+      <QueryTable supply={ozon?.supply} selection={{selected,scopeRows:filtered,disabled:busy||screening.loading||!!screening.error,onToggle:(row,checked)=>setSelected(old=>{const next=new Set(old);if(checked)next.add(queryKey(row.query));else next.delete(queryKey(row.query));return next;}),onPage:checked=>setSelected(old=>{const next=new Set(old);for(const row of filtered){if(checked)next.add(queryKey(row.query));else next.delete(queryKey(row.query));}return next;})}} rowMark={row=>screening.marks[queryKey(row.query)]} renderFilter={renderFilter} rows={filtered.slice(page * pageSize, (page + 1) * pageSize)} periods={periods} onOpen={(subject,query)=>onOpen(subject,query,screening.marks[queryKey(query)]==="excluded",screening.marks[queryKey(query)]==="shortlisted")}
         sort={state.sortByScore ? undefined : { key: state.sort, direction: state.direction }} onSort={(key) => patch({ sort: key, sortByScore: false, direction: state.sort === key && state.direction === "desc" ? "asc" : "desc" })}
         scoreSort={state.sortByScore ? state.direction : undefined} onScoreSort={() => patch({sortByScore:true, direction: state.sortByScore && state.direction === "desc" ? "asc" : "desc"})}
         renderScore={(subject, query) => { const score = selection.scores.get(analysisKey(subject, query)); return score ? <span className={"research-score " + score.tone} title={score.complete ? "Оценка разбора; подробности внутри" : "Предварительно: анализ не завершён"}>{score.total}{!score.complete && <small>*</small>}</span> : <span className="research-score neutral" title="Запрос ещё не разобран">—</span>; }}
-        scoreFilter={<Select value={state.minScore == null ? "off" : String(state.minScore)} onValueChange={value => patch({minScore:value === "off" ? null : Number(value)})}><SelectTrigger className="column-filter-control" data-filter-enabled={state.minScore != null} aria-label="Минимальный общий балл"><SelectValue /></SelectTrigger><SelectContent className="screener-select-menu" position="popper" align="start"><SelectItem value="off">Все баллы</SelectItem><SelectItem value="0">Завершённые</SelectItem><SelectItem value="40">От 40</SelectItem><SelectItem value="70">От 70</SelectItem><SelectItem value="80">От 80</SelectItem></SelectContent></Select>}
+        scoreFilter={<Select value={state.minScore == null ? "off" : String(state.minScore)} onValueChange={value => patch({minScore:value === "off" ? null : Number(value)})}><SelectTrigger className="column-filter-control" data-filter-enabled={state.minScore != null} disabled={!!ozon} title={ozon ? "Оценка появится после разбора Ozon" : undefined} aria-label="Минимальный общий балл"><SelectValue /></SelectTrigger><SelectContent className="screener-select-menu" position="popper" align="start"><SelectItem value="off">Все баллы</SelectItem><SelectItem value="0">Завершённые</SelectItem><SelectItem value="40">От 40</SelectItem><SelectItem value="70">От 70</SelectItem><SelectItem value="80">От 80</SelectItem></SelectContent></Select>}
         />
       {!filtered.length && <div className="rounded-b-2xl border border-t-0 bg-white p-8 text-center"><p className="text-sm text-muted-foreground">Нет запросов с такими условиями.</p><Button variant="ghost" className="mt-2" onClick={() => patch({filters:clearNumericFilters(state.filters), minScore:null, status:"all", search:""})}>Сбросить все фильтры</Button></div>}
       <div className="screener-footer flex flex-wrap items-center justify-between gap-4 text-[#7a838d]"><div className="flex flex-wrap items-center gap-x-5 gap-y-2"><span aria-live="polite">{filtered.length ? `Показано ${fmt(page * pageSize + 1)}–${fmt(Math.min((page + 1) * pageSize, filtered.length))} из ${fmt(filtered.length)} запросов` : "0 запросов"}</span><Button type="button" variant="ghost" size="sm" className="h-[1.875rem] text-xs" onClick={() => patch({ filters: clearNumericFilters(state.filters), minScore: null })} disabled={!activeCount && state.minScore == null}>Показать всё</Button></div><QueryPagination page={page} total={filtered.length} pageSize={pageSize} onChange={(next) => patch({ page: next })} /></div>
     </>}
-    <p className="screener-note">Скринер только распределяет запросы по спискам: «Все», «Чистовик» и «Исключённые». Рабочий статус и ход анализа назначаются уже внутри карточки запроса в «Чистовике».</p>
-    {subjectDialog&&<SubjectSettings subjects={subjects} exclude={subjectDialog.exclude} onClose={()=>setSubjectDialog(null)} onApplied={changes=>{onSubjectsChanged(changes);setSelected(new Set());}}/>}
+    <p className="screener-note">{ozon ? <>Нажмите на запрос, чтобы увидеть графики. {ozon.supply === "sku" ? "Число артикулов и предметы можно добавить в базе Ozon." : ozon.supply === "top" ? "В расчёте участвуют товары, попадавшие в топ-100 за месяц. Это только часть выдачи." : "В расчёте участвуют результаты поиска на конец месяца. Их число может отличаться от числа уникальных артикулов."} Прочерк означает, что данных для расчёта нет.</> : <>Скринер только распределяет запросы по спискам: «Все», «Чистовик» и «Исключённые». Рабочий статус и ход анализа назначаются уже внутри карточки запроса в «Чистовике».</>}</p>
+    {subjectDialog&&<SubjectSettings saveOzon={ozon?.saveSubjects} subjects={subjects} exclude={subjectDialog.exclude} onClose={()=>setSubjectDialog(null)} onApplied={changes=>{onSubjectsChanged(changes);setSelected(new Set());}}/>}
   </main>;
 }

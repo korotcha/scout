@@ -10,7 +10,8 @@ export type SubjectOption = { subject: string; count: number; excluded: boolean 
 export type SubjectChange = { subject: string; active: boolean };
 
 // Mounted for each opening: Cancel discards the draft and saved state is read afresh.
-export function SubjectSettings({ subjects, exclude, onClose, onApplied }: {
+export function SubjectSettings({ subjects, exclude, onClose, onApplied, saveOzon }: {
+  saveOzon?: (changes: SubjectChange[]) => Promise<void>;
   subjects: SubjectOption[]; exclude?: string[]; onClose: () => void; onApplied: (changes: SubjectChange[]) => void;
 }) {
   const [catalog, setCatalog] = useState(subjects);
@@ -22,6 +23,12 @@ export function SubjectSettings({ subjects, exclude, onClose, onApplied }: {
     const abort = new AbortController(); setLoading(true); setError("");
     void (async () => {
       try {
+        if (saveOzon) {
+          const initial = Object.fromEntries(subjects.map(s => [s.subject, s.excluded]));
+          setBase(initial);
+          setDraft({ ...initial, ...Object.fromEntries((exclude ?? []).map(subject => [subject, true])) });
+          return;
+        }
         const response = await fetch("/api/exclusions", { signal: abort.signal });
         const body = await response.json() as { error?: string; exclusions?: SubjectChange[] };
         if (!response.ok || !Array.isArray(body.exclusions)) throw new Error(body.error || "Не удалось загрузить предметы");
@@ -44,6 +51,12 @@ export function SubjectSettings({ subjects, exclude, onClose, onApplied }: {
   async function save() {
     const pendingChanges = changes;
     setBusy(true); setError("");
+    if (saveOzon) {
+      try { await saveOzon(pendingChanges); onApplied(pendingChanges); onClose(); }
+      catch (e) { toast.error(e instanceof Error ? e.message : "Не удалось сохранить"); }
+      finally { setBusy(false); }
+      return;
+    }
     onApplied(pendingChanges); onClose();
     try {
       const response = await fetch("/api/exclusions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ changes: pendingChanges, reason }) });
@@ -63,7 +76,7 @@ export function SubjectSettings({ subjects, exclude, onClose, onApplied }: {
       <div className="subject-settings-name"><span>{s.subject}</span><Button size="sm" variant="outline" disabled={busy} aria-label={`${draft[s.subject] ? "Вернуть" : "Скрыть"} предмет ${s.subject}`} onClick={() => setDraft(old => ({ ...old, [s.subject]: !old[s.subject] }))}>{draft[s.subject] ? "Вернуть" : "Скрыть"}</Button></div>
       <span className="subject-settings-count" title="Запросов в загруженном своде выбранного месяца">{s.count} запр.</span>
     </div>) : <p className="text-muted-foreground">Предметы не найдены.</p>}</div>
-    <Input aria-label="Причина изменения предметов" placeholder="Причина — необязательно" value={reason} onChange={e => setReason(e.target.value)} maxLength={2000} disabled={loading || busy} />
+    {!saveOzon && <Input aria-label="Причина изменения предметов" placeholder="Причина — необязательно" value={reason} onChange={e => setReason(e.target.value)} maxLength={2000} disabled={loading || busy} />}
     <div className="min-h-5 text-sm" role="status">{error ? <span className="text-red-700">{error}</span> : changes.length ? `Скрыть: ${changes.filter(s => s.active).length} · Вернуть: ${changes.filter(s => !s.active).length}` : "Нет изменений"}</div>
     <DialogFooter><Button variant="outline" disabled={busy} onClick={onClose}>Отмена</Button><Button disabled={busy || loading || !changes.length} onClick={() => void save()}>{busy ? "Сохраняем…" : "Применить"}</Button></DialogFooter>
   </DialogContent></Dialog>;
